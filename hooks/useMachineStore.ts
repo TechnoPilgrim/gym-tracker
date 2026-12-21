@@ -50,10 +50,21 @@ export function useMachineStore() {
     await persist(updated);
   }, [machines, persist]);
 
+  // Called when user ticks or unticks the "Assist machine" checkbox
+  const setAssist = useCallback(async (machineId: string, isAssist: boolean) => {
+    const existing = machines[machineId];
+    if (!existing) return;
+    const updated = {
+      ...machines,
+      [machineId]: { ...existing, isAssist },
+    };
+    await persist(updated);
+  }, [machines, persist]);
+
   const getMachine = useCallback(
     (machineId: string): GymMachine | undefined => machines[machineId],
     [machines]
   );
 
-  return { machines, loading, upsertMachine, updateWeight, getMachine };
+  return { machines, loading, upsertMachine, updateWeight, setAssist, getMachine };
 }

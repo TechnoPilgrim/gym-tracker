@@ -30,14 +30,19 @@ export default function HomeScreen() {
   // sure only the first report is handled; it's reset each time scanning starts.
   const scanLock = useRef(false);
 
-  const { getMachine, upsertMachine, updateWeight, loading } = useMachineStore();
+  const { getMachine, upsertMachine, updateWeight, setAssist, loading } = useMachineStore();
 
-  // Derive display object (adds warmupWeight) — computed, never stored
+  // Derive display object (adds warm-up %) — computed, never stored.
+  // Normal machines warm up at 70% of working weight. On assist machines more
+  // weight makes the exercise easier, so the warm-up uses 130%. Rounded to the
+  // nearest 5 lbs so it matches a weight you can actually set on the stack.
   const activeMachine: MachineDisplay | null = (() => {
     if (!activeMachineId) return null;
     const m = getMachine(activeMachineId);
     if (!m) return null;
-    return { ...m, warmupWeight: Math.round(m.workingWeight * 0.7) };
+    const warmupPercent = m.isAssist ? 130 : 70;
+    const warmupWeight = roundToNearest5((m.workingWeight * warmupPercent) / 100);
+    return { ...m, warmupPercent, warmupWeight };
   })();
 
   // ── Called by camera when QR is detected ──────────────────────────────────
@@ -198,6 +203,7 @@ export default function HomeScreen() {
           machine={activeMachine}
           onIncrement={() => updateWeight(activeMachine.id, 5)}
           onDecrement={() => updateWeight(activeMachine.id, -5)}
+          onToggleAssist={() => setAssist(activeMachine.id, !activeMachine.isAssist)}
         />
       ) : (
         <View style={styles.centered}>
@@ -219,8 +225,12 @@ export default function HomeScreen() {
   );
 }
 
+function roundToNearest5(lbs: number): number {
+  return Math.round(lbs / 5) * 5;
+}
+
 const styles = StyleSheet.create({
-  container:         { flex: 1, backgroundColor: '#181825', alignItems: 'center' },
+  container:        { flex: 1, backgroundColor: '#181825', alignItems: 'center' },
   appTitle:          { color: '#cdd6f4', fontSize: 26, fontWeight: '800', marginTop: 16, marginBottom: 8 },
   centered:          { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, gap: 20 },
   loadingText:       { color: '#a6adc8', fontSize: 16, marginTop: 16 },
